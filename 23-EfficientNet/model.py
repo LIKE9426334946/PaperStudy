@@ -160,9 +160,7 @@ if __name__ == "__main__":
             str(onnx_path),
             input_names=["image"],
             output_names=["logits"],
-            opset_version=18,
             dynamo=True,
-            optimize=False,
             external_data=False,
         )
 

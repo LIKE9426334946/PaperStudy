@@ -4,3 +4,5 @@ __pycache__/
 demo.py
 
 .vscode/
+*.onnx
+temp.py

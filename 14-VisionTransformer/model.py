@@ -13,10 +13,22 @@ from blocks import PatchEmbedding, EncoderBlock, ClassificationHead
 
 
 class VisionTransformer(nn.Module):
-    def __init__(self, image_size=224, patch_size=16, in_channels=3,
-                 num_classes=1000, embed_dim=768, depth=12, num_heads=12,
-                 mlp_dim=3072, dropout=0.0, qkv_bias=True, norm_eps=1e-6,
-                 representation_size=None, zero_init_head=True):
+    def __init__(
+        self,
+        image_size=224,
+        patch_size=16,
+        in_channels=3,
+        num_classes=1000,
+        embed_dim=768,
+        depth=12,
+        num_heads=12,
+        mlp_dim=3072,
+        dropout=0.0,
+        qkv_bias=True,
+        norm_eps=1e-6,
+        representation_size=None,
+        zero_init_head=True,
+    ):
         """representation_size=None 对应单层微调头；整数对应预训练 MLP 头。
 
         微调时，新分类器按照 §3.2 默认零初始化。
@@ -30,15 +42,12 @@ class VisionTransformer(nn.Module):
 
         # 可学习的 class token 与一维位置编码；不是固定正余弦位置编码。
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
-        self.position_embedding = nn.Parameter(
-            torch.zeros(1, self.patch_embed.num_patches + 1, embed_dim)
-        )
+        self.position_embedding = nn.Parameter(torch.zeros(1, self.patch_embed.num_patches + 1, embed_dim))
         self.embedding_dropout = nn.Dropout(dropout)
         # 每一层独立创建，层与层不共享权重。
-        self.blocks = nn.ModuleList([
-            EncoderBlock(embed_dim, num_heads, mlp_dim, dropout, qkv_bias, norm_eps)
-            for _ in range(depth)
-        ])
+        self.blocks = nn.ModuleList(
+            [EncoderBlock(embed_dim, num_heads, mlp_dim, dropout, qkv_bias, norm_eps) for _ in range(depth)]
+        )
         self.norm = nn.LayerNorm(embed_dim, eps=norm_eps)
         self.head = ClassificationHead(embed_dim, num_classes, representation_size)
 
@@ -66,8 +75,8 @@ class VisionTransformer(nn.Module):
 
         # 公式 (1)：把一个可学习的 class token 放到序列开头。
         cls_tokens = self.cls_token.expand(x.shape[0], -1, -1)  # [B,1,768]
-        x = torch.cat((cls_tokens, x), dim=1)                  # [B,197,768]
-        x = x + self.position_embedding                     # 广播 batch 维
+        x = torch.cat((cls_tokens, x), dim=1)  # [B,197,768]
+        x = x + self.position_embedding  # 广播 batch 维
         x = self.embedding_dropout(x)
 
         # 公式 (2)、(3)：12 层编码器，始终保持 197 个 token、每个 768 维。
@@ -76,7 +85,7 @@ class VisionTransformer(nn.Module):
 
         # 公式 (4)：取最后一层 class token，再对其 D 维做 LayerNorm。
         # LayerNorm 不混合 token，所以这与先 norm 全序列再取第 0 项等价。
-        cls_feature = x[:, 0, :]        # [B,768]
+        cls_feature = x[:, 0, :]  # [B,768]
         return self.norm(cls_feature)  # [B,768]
 
     def forward(self, images):
@@ -88,28 +97,23 @@ class VisionTransformer(nn.Module):
 
 def vit_base_patch16(**kwargs):
     """ViT-B/16：Table 1 的 Base 配置。"""
-    return VisionTransformer(patch_size=16, embed_dim=768, depth=12,
-                             num_heads=12, mlp_dim=3072, **kwargs)
+    return VisionTransformer(patch_size=16, embed_dim=768, depth=12, num_heads=12, mlp_dim=3072, **kwargs)
 
 
 def vit_base_patch32(**kwargs):
-    return VisionTransformer(patch_size=32, embed_dim=768, depth=12,
-                             num_heads=12, mlp_dim=3072, **kwargs)
+    return VisionTransformer(patch_size=32, embed_dim=768, depth=12, num_heads=12, mlp_dim=3072, **kwargs)
 
 
 def vit_large_patch16(**kwargs):
-    return VisionTransformer(patch_size=16, embed_dim=1024, depth=24,
-                             num_heads=16, mlp_dim=4096, **kwargs)
+    return VisionTransformer(patch_size=16, embed_dim=1024, depth=24, num_heads=16, mlp_dim=4096, **kwargs)
 
 
 def vit_large_patch32(**kwargs):
-    return VisionTransformer(patch_size=32, embed_dim=1024, depth=24,
-                             num_heads=16, mlp_dim=4096, **kwargs)
+    return VisionTransformer(patch_size=32, embed_dim=1024, depth=24, num_heads=16, mlp_dim=4096, **kwargs)
 
 
 def vit_huge_patch14(**kwargs):
-    return VisionTransformer(patch_size=14, embed_dim=1280, depth=32,
-                             num_heads=16, mlp_dim=5120, **kwargs)
+    return VisionTransformer(patch_size=14, embed_dim=1280, depth=32, num_heads=16, mlp_dim=5120, **kwargs)
 
 
 if __name__ == "__main__":
@@ -120,10 +124,17 @@ if __name__ == "__main__":
     torch.manual_seed(0)
     # 完整的 ViT-B/16；不是减小层数或隐藏维度的教学替身。
     # 使用非零随机分类头，让下面的数值检查真正覆盖整个 backbone。
-    model = vit_base_patch16(
-        image_size=224, num_classes=1000, dropout=0.0,
-        representation_size=None, zero_init_head=False,
-    ).cpu().eval()
+    model = (
+        vit_base_patch16(
+            image_size=224,
+            num_classes=1000,
+            dropout=0.0,
+            representation_size=None,
+            zero_init_head=False,
+        )
+        .cpu()
+        .eval()
+    )
     images = torch.randn(1, 3, 224, 224)
     onnx_path = Path(__file__).resolve().parent / "vit_b16.onnx"
 
@@ -143,10 +154,7 @@ if __name__ == "__main__":
             str(onnx_path),
             input_names=["images"],
             output_names=["logits"],
-            opset_version=17,
-            dynamo=False,
-            export_params=True,
-            dynamic_axes={"images": {0: "batch"}, "logits": {0: "batch"}},
+            external_data=False,
         )
 
     # 完整检查 ONNX 文件，再用刚才那一份输入比较刚才保存的 PyTorch 输出。

@@ -26,15 +26,12 @@ class SegFormer(nn.Module):
     num_classes=1 用于单通道二分类；num_classes>=2 用于互斥类别分类。
     """
 
-    def __init__(self, num_classes=2, variant="b0", in_channels=3,
-                 drop_path_rate=0.1):
+    def __init__(self, num_classes=2, variant="b0", in_channels=3, drop_path_rate=0.1):
         super().__init__()
         if num_classes < 1:
             raise ValueError("num_classes 必须为正数")
         self.encoder = MixTransformerEncoder(variant, in_channels, drop_path_rate)
-        self.decoder = AllMLPDecoder(
-            self.encoder.channels, self.encoder.decoder_dim, num_classes
-        )
+        self.decoder = AllMLPDecoder(self.encoder.channels, self.encoder.decoder_dim, num_classes)
 
     def forward(self, image):
         original_size = image.shape[-2:]  # [H, W]
@@ -82,9 +79,7 @@ if __name__ == "__main__":
             input_names=["image"],
             output_names=["logits"],
             opset_version=17,
-            dynamo=False,  # 显式选择传统导出器，便于观察展开的计算节点。
-            do_constant_folding=False,
-            training=torch.onnx.TrainingMode.EVAL,
+            external_data=False,
         )
 
     onnx.checker.check_model(str(onnx_path))
@@ -97,9 +92,7 @@ if __name__ == "__main__":
     except ImportError:
         print("未安装 onnxruntime；可安装后重跑，以核对两种推理结果。")
     else:
-        session = ort.InferenceSession(
-            str(onnx_path), providers=["CPUExecutionProvider"]
-        )
+        session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
         onnx_logits = session.run(["logits"], {"image": image.numpy()})[0]
         onnx_logits = torch.from_numpy(onnx_logits)
         torch.testing.assert_close(onnx_logits, logits, rtol=1e-4, atol=1e-5)

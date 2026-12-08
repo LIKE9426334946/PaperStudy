@@ -68,12 +68,12 @@ class DenseNet(nn.Module):
 
     def forward(self, image: Tensor) -> Tensor:
         # 以 ImageNet 的 DenseNet-121 为例。
-        x = self.stem(image)               # [B, 3, 224, 224] → [B, 64, 56, 56]
-        x = self.stages(x)                 # block1 → transition1 → … → block4
-        x = F.relu(self.final_norm(x))     # [B, 1024, 7, 7]
-        x = self.pool(x)                   # [B, 1024, 1, 1]
+        x = self.stem(image)  # [B, 3, 224, 224] → [B, 64, 56, 56]
+        x = self.stages(x)  # block1 → transition1 → … → block4
+        x = F.relu(self.final_norm(x))  # [B, 1024, 7, 7]
+        x = self.pool(x)  # [B, 1024, 1, 1]
         x = torch.flatten(x, start_dim=1)  # [B, 1024]
-        return self.classifier(x)          # logits [B, num_classes]
+        return self.classifier(x)  # logits [B, num_classes]
 
 
 def densenet_imagenet(depth: int = 121, num_classes: int = 1000) -> DenseNet:
@@ -89,8 +89,13 @@ def densenet_imagenet(depth: int = 121, num_classes: int = 1000) -> DenseNet:
         nn.MaxPool2d(kernel_size=3, stride=2, padding=1),
     )
     return DenseNet(
-        stem, channels, block_layers, growth_rate, num_classes,
-        bottleneck=True, compression=0.5,
+        stem,
+        channels,
+        block_layers,
+        growth_rate,
+        num_classes,
+        bottleneck=True,
+        compression=0.5,
     )
 
 
@@ -113,8 +118,14 @@ def densenet_small(
     channels = 2 * growth_rate if bottleneck and compression < 1 else 16
     stem = nn.Conv2d(3, channels, kernel_size=3, padding=1, bias=False)
     return DenseNet(
-        stem, channels, (layers_per_block,) * 3, growth_rate, num_classes,
-        bottleneck=bottleneck, compression=compression, drop_rate=drop_rate,
+        stem,
+        channels,
+        (layers_per_block,) * 3,
+        growth_rate,
+        num_classes,
+        bottleneck=bottleneck,
+        compression=compression,
+        drop_rate=drop_rate,
     )
 
 
@@ -130,6 +141,8 @@ if __name__ == "__main__":
 
     with torch.no_grad():
         logits = model(image)
+        trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        print(f"模型总共有参数：{ trainable_params/1e6:.2f}")
         print(f"输入 {tuple(image.shape)} → logits {tuple(logits.shape)}")
         print("第 1 张图的前 5 个 logits", logits[0, :5].tolist())
 
@@ -142,7 +155,6 @@ if __name__ == "__main__":
             output_names=["logits"],
             opset_version=18,
             dynamo=True,
-            optimize=False,
             external_data=False,
         )
 

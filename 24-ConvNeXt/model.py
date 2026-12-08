@@ -13,10 +13,10 @@ else:
 
 # 论文第 3 节。每行依次是四个阶段的块数和输出通道数。
 VARIANTS = {
-    "tiny":   ((3, 3, 9, 3),  (96, 192, 384, 768)),
-    "small":  ((3, 3, 27, 3), (96, 192, 384, 768)),
-    "base":   ((3, 3, 27, 3), (128, 256, 512, 1024)),
-    "large":  ((3, 3, 27, 3), (192, 384, 768, 1536)),
+    "tiny": ((3, 3, 9, 3), (96, 192, 384, 768)),
+    "small": ((3, 3, 27, 3), (96, 192, 384, 768)),
+    "base": ((3, 3, 27, 3), (128, 256, 512, 1024)),
+    "large": ((3, 3, 27, 3), (192, 384, 768, 1536)),
     "xlarge": ((3, 3, 27, 3), (256, 512, 1024, 2048)),
 }
 
@@ -24,9 +24,7 @@ VARIANTS = {
 class ConvNeXt(nn.Module):
     """四阶段分类器。forward_stages 可单独查看每个阶段的特征图。"""
 
-    def __init__(
-        self, variant: str = "tiny", num_classes: int = 1000, drop_path_rate: float = 0.0
-    ) -> None:
+    def __init__(self, variant: str = "tiny", num_classes: int = 1000, drop_path_rate: float = 0.0) -> None:
         super().__init__()
         if variant not in VARIANTS:
             raise ValueError(f"未知变体 {variant!r}，可选 {', '.join(VARIANTS)}")
@@ -68,19 +66,19 @@ class ConvNeXt(nn.Module):
                 nn.init.zeros_(layer.bias)
 
     def forward_stages(self, image: Tensor) -> list[Tensor]:
-        x = image                       # [B, 3, H, W]
+        x = image  # [B, 3, H, W]
         features = []
         for downsample, stage in zip(self.downsample_layers, self.stages):
-            x = downsample(x)           # Tiny 的四次入口分别输出 96、192、384、768 个通道
-            x = stage(x)                # 同一阶段内保持 C、H、W
-            features.append(x)          # 224×224 输入的边长依次为 56、28、14、7
+            x = downsample(x)  # Tiny 的四次入口分别输出 96、192、384、768 个通道
+            x = stage(x)  # 同一阶段内保持 C、H、W
+            features.append(x)  # 224×224 输入的边长依次为 56、28、14、7
         return features
 
     def forward(self, image: Tensor) -> Tensor:
         x = self.forward_stages(image)[-1]  # Tiny 的 224×224 输入得到 [B, 768, 7, 7]
-        x = x.mean(dim=(2, 3))              # [B, 768]，全局平均池化
+        x = x.mean(dim=(2, 3))  # [B, 768]，全局平均池化
         x = self.norm(x)
-        return self.head(x)                 # [B, num_classes]，原始 logits
+        return self.head(x)  # [B, num_classes]，原始 logits
 
 
 if __name__ == "__main__":
@@ -106,9 +104,6 @@ if __name__ == "__main__":
             str(onnx_path),
             input_names=["image"],
             output_names=["logits"],
-            opset_version=18,
-            dynamo=True,
-            optimize=False,
             external_data=False,
         )
 

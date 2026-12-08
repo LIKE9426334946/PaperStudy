@@ -50,7 +50,7 @@ class SwinTransformer(nn.Module):
         block_index = 0
 
         for stage_index, depth in enumerate(depths):
-            dim = embed_dim * 2 ** stage_index
+            dim = embed_dim * 2**stage_index
             layers = []
             if stage_index > 0:
                 layers.append(PatchMerging(dim // 2, resolution, norm_before_reduction))
@@ -90,7 +90,7 @@ class SwinTransformer(nn.Module):
     def forward(self, image: Tensor) -> Tensor:
         last = self.forward_stages(image)[-1]  # Swin-T: [B, 7, 7, 768]
         pooled = self.norm(last).mean(dim=(1, 2))  # 对 49 个 token 做全局平均
-        return self.head(pooled)                   # [B, 1000] 未归一化的分类分数
+        return self.head(pooled)  # [B, 1000] 未归一化的分类分数
 
 
 if __name__ == "__main__":
@@ -114,9 +114,6 @@ if __name__ == "__main__":
             str(onnx_path),
             input_names=["image"],
             output_names=["logits"],
-            opset_version=18,
-            dynamo=True,
-            optimize=False,
             external_data=False,
         )
 
