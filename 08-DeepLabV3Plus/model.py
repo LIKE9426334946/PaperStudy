@@ -27,9 +27,15 @@ class DeepLabV3Plus(nn.Module):
     image_pooling=False 可考察论文 Cityscapes 的无 image-level 分支变体。
     """
 
-    def __init__(self, in_channels=3, num_classes=21, output_stride=16,
-                 backbone="xception65", use_separable_conv=True,
-                 image_pooling=True):
+    def __init__(
+        self,
+        in_channels=3,
+        num_classes=21,
+        output_stride=16,
+        backbone="xception65",
+        use_separable_conv=True,
+        image_pooling=True,
+    ):
         super().__init__()
         if in_channels < 1 or num_classes < 1:
             raise ValueError("in_channels 和 num_classes 必须为正整数")
@@ -47,13 +53,16 @@ class DeepLabV3Plus(nn.Module):
         # 以 B=1、256×256、OS=16、K=21 为例。
         input_size = x.shape[-2:]
         high_level, low_level = self.backbone(x)  # [1,2048,16,16] / [1,256,64,64]
-        high_level = self.aspp(high_level)        # [1,256,16,16]
+        high_level = self.aspp(high_level)  # [1,256,16,16]
         x = self.decoder(high_level, low_level)  # [1,256,64,64]
-        logits = self.classifier(x)              # [1,21,64,64]
+        logits = self.classifier(x)  # [1,21,64,64]
         logits = F.interpolate(
-            logits, size=input_size, mode="bilinear", align_corners=True,
+            logits,
+            size=input_size,
+            mode="bilinear",
+            align_corners=True,
         )
-        return logits                            # [1,21,256,256]
+        return logits  # [1,21,256,256]
 
 
 if __name__ == "__main__":
@@ -63,10 +72,18 @@ if __name__ == "__main__":
     import onnxruntime as ort
 
     torch.manual_seed(0)
-    model = DeepLabV3Plus(
-        in_channels=3, num_classes=21, output_stride=16,
-        backbone="xception65", use_separable_conv=True, image_pooling=True,
-    ).cpu().eval()
+    model = (
+        DeepLabV3Plus(
+            in_channels=3,
+            num_classes=21,
+            output_stride=16,
+            backbone="xception65",
+            use_separable_conv=True,
+            image_pooling=True,
+        )
+        .cpu()
+        .eval()
+    )
     x = torch.randn(1, 3, 256, 256, dtype=torch.float32)
     onnx_path = Path(__file__).with_name("deeplabv3plus.onnx")
 
@@ -80,9 +97,12 @@ if __name__ == "__main__":
         # optimize=False 尽量保留结构，便于在 Netron 对照 forward 阅读。
         # 固定形状导出；单个 ONNX 内嵌权重，避免伴随 .data 文件。
         torch.onnx.export(
-            model, (x,), str(onnx_path),
-            input_names=["image"], output_names=["logits"],
-            opset_version=18, dynamo=True, optimize=True, external_data=False,
+            model,
+            (x,),
+            str(onnx_path),
+            input_names=["image"],
+            output_names=["logits"],
+            external_data=False,
         )
 
     # 3. 把同一份 x 送入 ONNX Runtime，对照刚才保存的 PyTorch logits。
